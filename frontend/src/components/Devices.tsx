@@ -13,6 +13,35 @@ const filters: { id: Filter; label: Key }[] = [
   { id: "", label: "devices.filter.all" },
 ];
 
+type SortKey = "device" | "mac" | "ip" | "subnet" | "seen";
+type Sort = { key: SortKey; desc: boolean } | null;
+
+const sortKeys: SortKey[] = ["device", "mac", "ip", "subnet", "seen"];
+
+// "?sort=ip" ascending, "?sort=-seen" descending; no param keeps the server order
+// (new first, then most recently seen).
+function initialSort(): Sort {
+  const s = new URLSearchParams(window.location.search).get("sort") ?? "";
+  const desc = s.startsWith("-");
+  const key = (desc ? s.slice(1) : s) as SortKey;
+  return sortKeys.includes(key) ? { key, desc } : null;
+}
+
+// IPv4 as a number so 10.0.0.9 comes before 10.0.0.10; anything else sorts after.
+function ipValue(ip: string): number {
+  const p = ip.split(".");
+  if (p.length !== 4) return Number.MAX_SAFE_INTEGER;
+  return p.reduce((n, o) => n * 256 + (Number(o) || 0), 0);
+}
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+// Empty values always go to the bottom, whatever the direction.
+function compareText(a: string, b: string, desc: boolean): number {
+  if (!a || !b) return (a ? 0 : 1) - (b ? 0 : 1);
+  return desc ? collator.compare(b, a) : collator.compare(a, b);
+}
+
 function initialFilter(): Filter {
   const s = new URLSearchParams(window.location.search).get("status");
   if (s === "known") return "known";
@@ -27,6 +56,7 @@ export default function Devices({ refresh, onChange }: { refresh: number; onChan
   const [subnetId, setSubnetId] = useState(0);
   const [devices, setDevices] = useState<Device[]>([]);
   const [subnets, setSubnets] = useState<Subnet[]>([]);
+  const [sort, setSort] = useState<Sort>(initialSort);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [editing, setEditing] = useState<Device | null>(null);
   const [error, setError] = useState("");
@@ -62,6 +92,41 @@ export default function Devices({ refresh, onChange }: { refresh: number; onChan
     subnets.forEach((s) => m.set(s.id, s.name || s.cidr));
     return m;
   }, [subnets]);
+
+  const sorted = useMemo(() => {
+    if (!sort) return devices;
+    const { key, desc } = sort;
+    const sign = desc ? -1 : 1;
+    return [...devices].sort((a, b) => {
+      switch (key) {
+        case "device":
+          return compareText(a.nickname || a.hostname || a.vendor, b.nickname || b.hostname || b.vendor, desc);
+        case "mac":
+          return compareText(a.mac, b.mac, desc);
+        case "ip":
+          return sign * (ipValue(a.ip) - ipValue(b.ip)) || compareText(a.ip, b.ip, desc);
+        case "subnet":
+          return compareText(subnetName.get(a.subnet_id) ?? "", subnetName.get(b.subnet_id) ?? "", desc);
+        case "seen":
+          return sign * (new Date(a.last_seen).getTime() - new Date(b.last_seen).getTime());
+      }
+    });
+  }, [devices, sort, subnetName]);
+
+  // Click cycles: ascending -> descending -> server order. "Seen" starts with
+  // the most recent first, which is what you want to look at.
+  const changeSort = (key: SortKey) => {
+    const firstDesc = key === "seen";
+    let next: Sort;
+    if (sort?.key !== key) next = { key, desc: firstDesc };
+    else if (sort.desc === firstDesc) next = { key, desc: !firstDesc };
+    else next = null;
+    setSort(next);
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set("sort", (next.desc ? "-" : "") + next.key);
+    else url.searchParams.delete("sort");
+    window.history.replaceState(null, "", url);
+  };
 
   const changeFilter = (f: Filter) => {
     setFilter(f);
@@ -150,16 +215,14 @@ export default function Devices({ refresh, onChange }: { refresh: number; onChan
                   <th className="w-10 px-3 py-2">
                     <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label={t("devices.selectAll")} />
                   </th>
-                  <th className="px-3 py-2">{t("devices.col.device")}</th>
-                  <th className="px-3 py-2">{t("devices.col.mac")}</th>
-                  <th className="px-3 py-2">{t("devices.col.ip")}</th>
-                  <th className="px-3 py-2">{t("devices.col.subnet")}</th>
-                  <th className="px-3 py-2">{t("devices.col.seen")}</th>
+                  {sortKeys.map((k) => (
+                    <SortHeader key={k} label={t(`devices.col.${k}`)} active={sort?.key === k} desc={!!sort?.desc} onClick={() => changeSort(k)} />
+                  ))}
                   <th className="px-3 py-2 text-right">{t("devices.col.actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {devices.map((d) => (
+                {sorted.map((d) => (
                   <tr key={d.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                     <td className="px-3 py-2">
                       <input type="checkbox" checked={selected.has(d.id)} onChange={() => toggle(d.id)} aria-label={t("devices.select", { name: d.display_name })} />
@@ -189,7 +252,7 @@ export default function Devices({ refresh, onChange }: { refresh: number; onChan
 
             {/* Mobile: cards */}
             <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
-              {devices.map((d) => (
+              {sorted.map((d) => (
                 <li key={d.id} className="flex gap-3 p-3">
                   <input type="checkbox" className="mt-1.5 self-start" checked={selected.has(d.id)} onChange={() => toggle(d.id)} aria-label={t("devices.select", { name: d.display_name })} />
                   <div className="min-w-0 flex-1 space-y-1">
@@ -225,6 +288,22 @@ export default function Devices({ refresh, onChange }: { refresh: number; onChan
         />
       )}
     </div>
+  );
+}
+
+function SortHeader({ label, active, desc, onClick }: { label: string; active: boolean; desc: boolean; onClick: () => void }) {
+  return (
+    <th className="px-3 py-2" aria-sort={active ? (desc ? "descending" : "ascending") : "none"}>
+      <button
+        onClick={onClick}
+        className={`inline-flex items-center gap-1 uppercase hover:text-slate-900 dark:hover:text-white ${active ? "text-slate-800 dark:text-slate-100" : ""}`}
+      >
+        {label}
+        <span aria-hidden className={`text-[10px] ${active ? "" : "invisible"}`}>
+          {desc ? "▼" : "▲"}
+        </span>
+      </button>
+    </th>
   );
 }
 
