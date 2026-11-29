@@ -19,6 +19,7 @@ const tabs: { id: Tab; label: Key }[] = [
 export default function App() {
   const { t } = useI18n();
   const [user, setUser] = useState<string | null | undefined>(undefined);
+  const [version, setVersion] = useState("");
   const [tab, setTab] = useState<Tab>("devices");
   const [summary, setSummary] = useState<Summary | null>(null);
   // Bumped after a scan or a change, so the open tab reloads
@@ -27,7 +28,13 @@ export default function App() {
 
   useEffect(() => {
     setUnauthorizedHandler(() => setUser(null));
-    api.me().then((r) => setUser(r.user)).catch(() => setUser(null));
+    api
+      .me()
+      .then((r) => {
+        setUser(r.user);
+        setVersion(r.version);
+      })
+      .catch(() => setUser(null));
   }, []);
 
   const loadSummary = useCallback(() => {
@@ -54,7 +61,15 @@ export default function App() {
   }, [summary?.scanning, bump]);
 
   if (user === undefined) return null;
-  if (user === null) return <Login onLogin={(u) => setUser(u)} />;
+  if (user === null)
+    return (
+      <Login
+        onLogin={(r) => {
+          setUser(r.user);
+          setVersion(r.version);
+        }}
+      />
+    );
 
   const scanAll = async () => {
     try {
@@ -77,6 +92,11 @@ export default function App() {
           <div className="flex items-center gap-2">
             <Shield />
             <span className="text-lg font-semibold tracking-tight">Vartija</span>
+            {version && (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400" title={t("header.version")}>
+                {version}
+              </span>
+            )}
           </div>
           <nav className="order-3 flex w-full gap-1 overflow-x-auto lg:order-none lg:w-auto">
             {tabs.map((tb) => (

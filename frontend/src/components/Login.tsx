@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { api, ApiError } from "../api";
+import { api, ApiError, type Me } from "../api";
 import { useI18n } from "../i18n";
 import Preferences from "./Preferences";
 import { Button, Card, ErrorBox, Shield, inputClass } from "./ui";
 
-export default function Login({ onLogin }: { onLogin: (user: string) => void }) {
+export default function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   const { t } = useI18n();
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
@@ -17,7 +17,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     setError("");
     try {
       const r = await api.login(user, password);
-      onLogin(r.user);
+      onLogin(r);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) setError(t("login.invalid"));
       else if (err instanceof ApiError && err.status === 429) setError(t("login.tooMany"));

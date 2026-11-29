@@ -137,6 +137,7 @@ func run(log *slog.Logger) error {
 		Log:            log,
 		SecureCookie:   cfg.SecureCookie,
 		TrustedProxies: cfg.TrustedProxies,
+		Version:        version,
 	})
 	if err != nil {
 		return err
