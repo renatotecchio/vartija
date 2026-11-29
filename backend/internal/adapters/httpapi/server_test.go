@@ -25,10 +25,11 @@ func newTestServer(t *testing.T) http.Handler {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	h, err := New(Deps{
-		Auth:  auth,
-		Ready: func(context.Context) error { return nil },
-		Log:   log,
-		Scan:  app.NewScanService(nil, nil, nil, nil, nil, nil, nil, log),
+		Auth:    auth,
+		Ready:   func(context.Context) error { return nil },
+		Log:     log,
+		Scan:    app.NewScanService(nil, nil, nil, nil, nil, nil, nil, log),
+		Version: "v9.9.9",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +70,7 @@ func TestLoginFlow(t *testing.T) {
 		t.Fatalf("cookie: %+v", cookie)
 	}
 	w = do(h, "GET", "/api/me", "", map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "admin") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "admin") || !strings.Contains(w.Body.String(), `"version":"v9.9.9"`) {
 		t.Fatalf("/api/me with session: %d %s", w.Code, w.Body)
 	}
 }

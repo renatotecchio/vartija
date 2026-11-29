@@ -92,10 +92,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (await res.json()) as T;
 }
 
+/** The logged-in user and the version (release tag) the server runs. */
+export interface Me {
+  user: string;
+  version: string;
+}
+
 export const api = {
-  me: () => request<{ user: string }>("GET", "/api/me"),
-  login: (user: string, password: string) =>
-    request<{ user: string }>("POST", "/api/login", { user, password }),
+  me: () => request<Me>("GET", "/api/me"),
+  login: (user: string, password: string) => request<Me>("POST", "/api/login", { user, password }),
   logout: () => request<void>("POST", "/api/logout"),
   summary: () => request<Summary>("GET", "/api/summary"),
 

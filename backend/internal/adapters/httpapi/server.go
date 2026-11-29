@@ -50,6 +50,9 @@ type Deps struct {
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is
 	// believed (the login rate limit is per client IP).
 	TrustedProxies []string
+	// Version is the release tag the binary was built from ("dev" locally),
+	// shown in the UI header.
+	Version string
 }
 
 // New returns the HTTP handler.
@@ -185,7 +188,7 @@ func (h *handlers) login(c *gin.Context) {
 		HttpOnly: true, Secure: h.SecureCookie, SameSite: http.SameSiteLaxMode,
 	})
 	h.Log.Info("login", "user", in.User, "ip", ip)
-	c.JSON(http.StatusOK, gin.H{"user": in.User})
+	c.JSON(http.StatusOK, gin.H{"user": in.User, "version": h.Version})
 }
 
 func (h *handlers) logout(c *gin.Context) {
@@ -201,7 +204,7 @@ func (h *handlers) clearCookie(c *gin.Context) {
 }
 
 func (h *handlers) me(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"user": c.GetString("user")})
+	c.JSON(http.StatusOK, gin.H{"user": c.GetString("user"), "version": h.Version})
 }
 
 func (h *handlers) ready(c *gin.Context) {
