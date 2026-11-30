@@ -6,11 +6,12 @@ import "time"
 type EventType string
 
 const (
-	EventNewDevice    EventType = "new_device"
-	EventIPChanged    EventType = "ip_changed"
-	EventAcknowledged EventType = "acknowledged"
-	EventBaseline     EventType = "baseline"
-	EventScanFailed   EventType = "scan_failed"
+	EventNewDevice     EventType = "new_device"
+	EventIPChanged     EventType = "ip_changed"
+	EventAcknowledged  EventType = "acknowledged"
+	EventBaseline      EventType = "baseline"
+	EventScanFailed    EventType = "scan_failed"
+	EventDeviceDeleted EventType = "device_deleted"
 )
 
 // Event is one line of the history shown in the UI. Data holds the values

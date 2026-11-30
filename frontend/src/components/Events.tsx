@@ -10,6 +10,7 @@ const tones: Record<VartijaEvent["type"], "new" | "known" | "muted" | "warn" | "
   acknowledged: "known",
   baseline: "warn",
   scan_failed: "error",
+  device_deleted: "muted",
 };
 
 // Fields each sentence needs; an event without them (older rows) shows the
@@ -20,6 +21,7 @@ const required: Record<VartijaEvent["type"], string[]> = {
   acknowledged: ["name"],
   baseline: ["cidr", "count"],
   scan_failed: ["cidr", "error"],
+  device_deleted: ["name", "mac"],
 };
 
 function message(e: VartijaEvent, t: T): string {

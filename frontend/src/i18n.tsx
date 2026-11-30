@@ -117,6 +117,8 @@ const en = {
   "events.msg.acknowledged": "{name} marked as known",
   "events.msg.baseline": "First scan of {cidr}: {count} devices",
   "events.msg.scan_failed": "Scan of {cidr} failed: {error}",
+  "events.type.device_deleted": "deleted",
+  "events.msg.device_deleted": "{name} ({mac}) deleted",
 };
 
 export type Key = keyof typeof en;
@@ -236,6 +238,8 @@ const pt: Record<Key, string> = {
   "events.msg.acknowledged": "{name} marcado como conhecido",
   "events.msg.baseline": "Primeira varredura de {cidr}: {count} dispositivos",
   "events.msg.scan_failed": "Falha na varredura de {cidr}: {error}",
+  "events.type.device_deleted": "excluído",
+  "events.msg.device_deleted": "{name} ({mac}) excluído",
 };
 
 const dictionaries: Record<Lang, Record<Key, string>> = { en, pt };

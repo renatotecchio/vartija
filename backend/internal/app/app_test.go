@@ -471,3 +471,25 @@ func TestParseHtpasswd(t *testing.T) {
 		t.Error("short password accepted")
 	}
 }
+
+func TestDeleteKeepsHistory(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.disc.sightings = []domain.Sighting{{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.10"}}
+	_ = f.scan.ScanSubnet(ctx, f.subnet.ID)
+	svc := NewDeviceService(f.devices, f.events, f.clock)
+	before := len(f.events.rows)
+	if err := svc.Delete(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.events.rows) != before+1 || f.events.count(domain.EventDeviceDeleted) != 1 {
+		t.Fatalf("events: %+v", f.events.rows)
+	}
+	e := f.events.rows[len(f.events.rows)-1]
+	if e.Data["mac"] != "aa:bb:cc:00:00:01" || e.Data["ip"] != "192.168.1.10" {
+		t.Errorf("event data: %v", e.Data)
+	}
+	if err := svc.Delete(ctx, 1); !errors.Is(err, ports.ErrNotFound) {
+		t.Errorf("want ErrNotFound, got %v", err)
+	}
+}

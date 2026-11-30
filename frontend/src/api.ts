@@ -36,7 +36,7 @@ export interface Subnet {
 
 export interface VartijaEvent {
   id: number;
-  type: "new_device" | "ip_changed" | "acknowledged" | "baseline" | "scan_failed";
+  type: "new_device" | "ip_changed" | "acknowledged" | "baseline" | "scan_failed" | "device_deleted";
   device_id: number | null;
   subnet_id: number | null;
   message: string;
