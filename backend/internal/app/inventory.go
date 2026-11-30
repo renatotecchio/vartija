@@ -134,9 +134,24 @@ func (s *DeviceService) acknowledge(ctx context.Context, d *domain.Device) {
 	})
 }
 
-// Delete forgets a device: if it answers again it comes back as new.
+// Delete forgets a device: if it answers again it comes back as new. Its
+// history stays, plus an event saying it was deleted.
 func (s *DeviceService) Delete(ctx context.Context, id uint) error {
-	return s.devices.Delete(ctx, id)
+	d, err := s.devices.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.devices.Delete(ctx, id); err != nil {
+		return err
+	}
+	_ = s.events.Add(ctx, &domain.Event{
+		Type:     domain.EventDeviceDeleted,
+		DeviceID: &d.ID,
+		Message:  fmt.Sprintf("%s (%s) deleted", d.DisplayName(), d.MAC),
+		Data:     map[string]string{"name": d.DisplayName(), "mac": d.MAC, "ip": d.IP},
+		At:       s.clock.Now(),
+	})
+	return nil
 }
 
 // SubnetService manages the monitored subnets.

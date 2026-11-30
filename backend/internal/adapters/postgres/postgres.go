@@ -210,21 +210,16 @@ func (r *Devices) Save(ctx context.Context, d *domain.Device) error {
 	return mapErr(r.db.WithContext(ctx).Omit("created_at").Save(&row).Error)
 }
 
-// Delete removes a device and its events.
+// Delete removes a device. Its events stay in the history.
 func (r *Devices) Delete(ctx context.Context, id uint) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("device_id = ?", id).Delete(&eventRow{}).Error; err != nil {
-			return err
-		}
-		res := tx.Delete(&deviceRow{}, id)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return ports.ErrNotFound
-		}
-		return nil
-	})
+	res := r.db.WithContext(ctx).Delete(&deviceRow{}, id)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ports.ErrNotFound
+	}
+	return nil
 }
 
 // CountByStatus returns how many devices have each status.
